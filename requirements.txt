@@ -1,0 +1,8 @@
+warp-lang
+fastapi
+uvicorn
+pydantic
+numpy
+scipy
+pytest
+httpx
