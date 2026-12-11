@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>chemEdesk — Fritzing for Chemical Engineering</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='2' y='2' width='24' height='24' rx='6' fill='%230f172a' stroke='%2338bdf8' stroke-width='2'/%3E%3Cpath d='M7 18 L12 10 L16 15 L21 8' stroke='%23f97316' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+          <rect x="2" y="2" width="24" height="24" rx="6" stroke="#38bdf8" stroke-width="1.8" fill="#0f172a"/>
+          <path d="M7 18 L12 10 L16 15 L21 8" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="12" cy="10" r="2" fill="#38bdf8"/>
+          <circle cx="21" cy="8" r="2" fill="#34d399"/>
+        </svg>
+      </div>
+      <div>
+        <span class="brand-title">chemEdesk</span>
+        <span class="brand-sub">Warp Differentiable Plant Studio</span>
+      </div>
+      <span id="device-badge" class="device-pill" title="Active NVIDIA Warp compute backend">Warp: initializing…</span>
+    </div>
+
+    <div class="toolbar-controls">
+      <label class="sr-only" for="preset-select">Starter Plant</label>
+      <select id="preset-select" class="preset-select" aria-label="Starter Plant">
+        <option value="">Loading starter plants…</option>
+      </select>
+      <button id="btn-load-preset" class="btn btn-secondary" type="button">Load Plant</button>
+      <div class="toolbar-divider" aria-hidden="true"></div>
+      <button id="btn-simulate" class="btn btn-primary" type="button">▶ Run Simulation</button>
+      <button id="btn-zoom-out" class="btn btn-icon" type="button" title="Zoom Out" aria-label="Zoom Out">−</button>
+      <button id="btn-zoom-in" class="btn btn-icon" type="button" title="Zoom In" aria-label="Zoom In">+</button>
+      <button id="btn-fit" class="btn btn-secondary" type="button" title="Reset Zoom">Reset View</button>
+      <button id="btn-clear" class="btn btn-ghost" type="button" title="Clear Canvas">Clear</button>
+    </div>
+
+    <div id="run-status-strip" class="run-status-strip" aria-live="polite">
+      <span class="status-chip status-idle">Ready — Click Run Simulation</span>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Palette -->
+    <aside class="palette-panel" aria-label="Unit Operation Palette">
+      <div class="panel-header">
+        <h2>Unit Operations</h2>
+        <span class="hint">Drag or click to place</span>
+      </div>
+      <div id="palette-list" class="palette-list"></div>
+
+      <div class="palette-legend">
+        <h3>Port Coding</h3>
+        <div class="legend-row"><span class="port-dot port-warm"></span> Hot / Rich Feed / Vapor Out</div>
+        <div class="legend-row"><span class="port-dot port-cool"></span> Cold / Solvent / Liquid Out</div>
+        <h3 class="mt-sm">Curated Species (13)</h3>
+        <div id="species-legend" class="species-legend"></div>
+      </div>
+    </aside>
+
+    <!-- Center Flowsheet Canvas -->
+    <main class="canvas-stage">
+      <div id="drawflow" class="drawflow-host" aria-label="Process Flowsheet Canvas"></div>
+      <div id="canvas-empty-hint" class="canvas-empty-hint hidden">
+        Drag a unit operation from the left palette or select a Starter Plant above.
+      </div>
+      <div id="warnings-dock" class="warnings-dock hidden" role="status" aria-live="polite"></div>
+    </main>
+
+    <!-- Right Inspector & Results Panel -->
+    <aside class="inspector-panel" aria-label="Inspector and Results">
+      <div class="panel-tabs" role="tablist">
+        <button id="tab-btn-inspector" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-inspector" type="button">
+          Equipment Inspector
+        </button>
+        <button id="tab-btn-summary" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-summary" type="button">
+          Plant Summary &amp; Sankey
+        </button>
+      </div>
+
+      <section id="tab-inspector" class="tab-content active" role="tabpanel">
+        <div id="inspector-empty" class="empty-state">
+          <p class="empty-title">No Unit Selected</p>
+          <p class="empty-sub">Click any equipment block on the canvas to inspect parameters, run <code>wp.Tape()</code> Goal-Seek, or view axial profiles after a simulation.</p>
+        </div>
+
+        <div id="inspector-body" class="inspector-body hidden">
+          <div id="inspector-header" class="inspector-header"></div>
+          <div id="inspector-form-container" class="inspector-card"></div>
+
+          <div id="goalseek-card" class="inspector-card goalseek-card hidden">
+            <div class="card-title-row">
+              <h3>Warp <code>wp.Tape()</code> Goal-Seek</h3>
+              <span class="badge badge-accent">Autodiff</span>
+            </div>
+            <div class="form-grid">
+              <label>
+                <span>Vary Parameter</span>
+                <select id="gs-vary-param"></select>
+              </label>
+              <label>
+                <span>Target Metric</span>
+                <select id="gs-target-metric"></select>
+              </label>
+              <label>
+                <span>Target Value</span>
+                <input id="gs-target-value" type="number" step="any" />
+              </label>
+            </div>
+            <button id="btn-goalseek" class="btn btn-accent full-width" type="button">
+              ⚡ Run Warp Goal-Seek
+            </button>
+            <div id="goalseek-result" class="goalseek-result hidden"></div>
+          </div>
+
+          <div id="equipment-plots-container" class="equipment-plots"></div>
+        </div>
+      </section>
+
+      <section id="tab-summary" class="tab-content" role="tabpanel">
+        <div id="summary-empty" class="empty-state">
+          <p class="empty-title">Awaiting Simulation Run</p>
+          <p class="empty-sub">No precomputed results are displayed on load. Click <strong>▶ Run Simulation</strong> to solve the flowsheet and generate the Stream Composition Table and Sankey diagram.</p>
+        </div>
+        <div id="summary-body" class="summary-body hidden">
+          <div id="summary-kpis" class="kpi-grid"></div>
+
+          <div class="inspector-card">
+            <div class="card-title-row">
+              <h3>Plant Component Sankey</h3>
+              <div class="segmented">
+                <button id="sankey-unit-mass" class="seg-btn active" type="button">kg/h</button>
+                <button id="sankey-unit-mol" class="seg-btn" type="button">kmol/h</button>
+              </div>
+            </div>
+            <div id="plot-sankey" class="plotly-box plotly-sankey"></div>
+          </div>
+
+          <div class="inspector-card">
+            <div class="card-title-row">
+              <h3>Stream Composition Table</h3>
+              <span id="stream-count-badge" class="badge">0 streams</span>
+            </div>
+            <div class="table-scroll">
+              <table class="stream-table">
+                <thead>
+                  <tr>
+                    <th>Stream</th>
+                    <th>Phase</th>
+                    <th>T (°C)</th>
+                    <th>P (bar)</th>
+                    <th>kmol/h</th>
+                    <th>kg/h</th>
+                    <th>mol%</th>
+                    <th>wt%</th>
+                  </tr>
+                </thead>
+                <tbody id="stream-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

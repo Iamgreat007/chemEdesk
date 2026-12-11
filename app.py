@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -71,6 +71,12 @@ def serve_index():
             "message": "Static frontend not yet mounted; REST endpoints are active at /api/*.",
         }
     )
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def serve_favicon():
+    """Avoid 404 browser console errors for /favicon.ico."""
+    return Response(status_code=204)
 
 
 @app.get("/api/health")

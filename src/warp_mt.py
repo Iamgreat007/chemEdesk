@@ -603,34 +603,30 @@ def _build_mccabe_thiele(
     op_c2 = [float(cfg.C2_in), float(c2_out)]
     op_c1 = [float(c1_out), float(cfg.C1_in)]
 
-    # Discrete stage staircase stepping from bottom (C1_in, C2_out) toward top (C1_out, C2_in)
+    # Discrete stage staircase stepping downward from bottom (C2_out, C1_in) toward top (C2_in, C1_out):
+    # Vertically to equilibrium C1*(C2), then horizontally left to the operating line.
     stair_c2: list[float] = [float(c2_out)]
     stair_c1: list[float] = [float(cfg.C1_in)]
     c1_curr = float(cfg.C1_in)
     c2_curr = float(c2_out)
-    slope_op = cfg.solvent_flow / cfg.phase1_flow
+    slope_op = max(cfg.solvent_flow / cfg.phase1_flow, 1e-12)
     for _ in range(30):
-        # Step horizontally to equilibrium curve: solve C1*(c2_eq) = c1_curr by bisection
-        lo_c2, hi_c2 = 0.0, max(max_c2 * 3.0, c1_curr / max(cfg.m_eq, 1e-6) * 2.0 + 1.0)
-        for _b in range(32):
-            mid = 0.5 * (lo_c2 + hi_c2)
-            if _eval_isotherm_py(mid, cfg) < c1_curr:
-                lo_c2 = mid
-            else:
-                hi_c2 = mid
-        c2_eq = 0.5 * (lo_c2 + hi_c2)
-        if c2_eq <= cfg.C2_in + 1e-9:
+        c1_eq = _eval_isotherm_py(c2_curr, cfg)
+        if c1_eq >= c1_curr - 1e-9:
+            # Equilibrium pinch reached or crossed
             break
-        stair_c2.append(c2_eq)
-        stair_c1.append(c1_curr)
-        # Step vertically to operating line: c1_next = C1_out + (F2/F1)*(c2_eq - C2_in)
-        c1_next = max(c1_out + slope_op * (c2_eq - cfg.C2_in), c1_out)
-        stair_c2.append(c2_eq)
-        stair_c1.append(c1_next)
-        if abs(c1_next - c1_curr) < 1e-6 or c1_next <= c1_out + 1e-6:
+        c1_step = max(c1_eq, float(c1_out))
+        stair_c2.append(c2_curr)
+        stair_c1.append(c1_step)
+        if c1_eq <= c1_out + 1e-9:
             break
-        c1_curr = c1_next
-        c2_curr = c2_eq
+        c2_next = max(float(cfg.C2_in) + (c1_eq - float(c1_out)) / slope_op, float(cfg.C2_in))
+        if c2_next >= c2_curr - 1e-9:
+            break
+        stair_c2.append(c2_next)
+        stair_c1.append(c1_eq)
+        c2_curr = c2_next
+        c1_curr = c1_eq
 
     return {
         "op_C2": op_c2,

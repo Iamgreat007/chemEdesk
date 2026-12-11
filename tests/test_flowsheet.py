@@ -180,3 +180,14 @@ def test_goal_seek_api_hx_and_mt():
     assert abs(d_lle["goal_seek"]["achieved_value"] - 85.0) < 0.5
     assert abs(d_lle["simulation"]["nodes"]["3"]["removal_pct"] - 85.0) < 0.5
     assert d_lle["simulation"]["plant_summary"]["mass_balance_rel_error"] < 1e-4
+
+
+def test_static_frontend_served():
+    """Verify FastAPI serves index.html, styles.css, and app.js cleanly."""
+    r_idx = client.get("/")
+    assert r_idx.status_code == 200
+    assert "drawflow" in r_idx.text.lower()
+    assert "plotly" in r_idx.text.lower()
+
+    assert client.get("/static/styles.css").status_code == 200
+    assert client.get("/static/app.js").status_code == 200
