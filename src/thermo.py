@@ -482,7 +482,11 @@ def specific_enthalpy_from_T_quality(
     cp_v = cp_vapor_J_kgK(s, max(float(T_K), t_s))
     if vapor_quality is not None and h_fg > 0.0:
         q = min(max(float(vapor_quality), 0.0), 1.0)
-        return h_f + q * h_fg
+        if 0.0 < q < 1.0:
+            return h_f + q * h_fg
+        if q <= 0.0:
+            return h_f - cp_l * (t_s - float(T_K)) if float(T_K) < t_s else h_f
+        return h_g + cp_v * (float(T_K) - t_s) if float(T_K) > t_s else h_g
     if T_K < t_s:
         return h_f - cp_l * (t_s - float(T_K))
     return h_g + cp_v * (float(T_K) - t_s)
